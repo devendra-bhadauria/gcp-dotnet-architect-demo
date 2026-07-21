@@ -1,0 +1,34 @@
+language: en-US
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+  path_instructions:
+    - path: "src/SharedKernel/**"
+      instructions: |
+        This is shared infrastructure code. Check for:
+        - Correct async/await usage (no .Result/.Wait())
+        - Tenant isolation (ITenantEntity, query filters)
+        - Outbox pattern (never dual-write)
+        - Idempotency handling
+    - path: "src/*Service/**"
+      instructions: |
+        Microservice code. Verify:
+        - Idempotency-Key header on mutating endpoints
+        - Outbox pattern for cross-service events
+        - Health checks at /healthz and /healthz/ready
+        - OpenTelemetry instrumentation
+        - No synchronous blocking calls
+    - path: "infra/terraform/**"
+      instructions: |
+        Terraform IaC. Check for:
+        - No hardcoded secrets
+        - Proper use of variables and outputs
+        - Resource naming conventions
+        - IAM least-privilege
+    - path: "tests/**"
+      instructions: "Verify test coverage and meaningful assertions."
+chat:
+  auto_reply: true
