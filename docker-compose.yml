@@ -1,0 +1,113 @@
+services:
+  # --- Infrastructure (local dev) ---
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: architect
+      POSTGRES_PASSWORD: localdev
+      POSTGRES_DB: orders
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/docker/init-databases.sql:/docker-entrypoint-initdb.d/01-init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U architect"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis:
+    image: redis:7.2-alpine
+    ports:
+      - "6379:6379"
+    command: redis-server --maxmemory-policy allkeys-lru --maxmemory 256mb
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # --- Pub/Sub Emulator (local dev) ---
+  pubsub-emulator:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    command: gcloud beta emulators pubsub start --host-port=0.0.0.0:8085
+    ports:
+      - "8085:8085"
+
+  # --- Firestore Emulator ---
+  firestore-emulator:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    command: gcloud emulators firestore start --host-port=0.0.0.0:8086
+    ports:
+      - "8086:8086"
+
+  # --- Observability ---
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    ports:
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+    volumes:
+      - ./infra/docker/otel-collector.yml:/etc/otelcol/config.yaml
+
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    ports:
+      - "16686:16686" # UI
+      - "14268:14268" # Collector
+
+  # --- Application Services ---
+  order-service:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile
+      args:
+        PROJECT: OrderService
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__OrdersDb: "Host=postgres;Database=orders;Username=architect;Password=localdev"
+      ConnectionStrings__Redis: "redis:6379"
+      PUBSUB_EMULATOR_HOST: "pubsub-emulator:8085"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  payment-service:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile
+      args:
+        PROJECT: PaymentService
+    ports:
+      - "8081:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__PaymentsDb: "Host=postgres;Database=payments;Username=architect;Password=localdev"
+      PUBSUB_EMULATOR_HOST: "pubsub-emulator:8085"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  inventory-service:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile
+      args:
+        PROJECT: InventoryService
+    ports:
+      - "8082:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__InventoryDb: "Host=postgres;Database=inventory;Username=architect;Password=localdev"
+      PUBSUB_EMULATOR_HOST: "pubsub-emulator:8085"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:

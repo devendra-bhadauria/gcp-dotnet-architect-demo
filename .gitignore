@@ -1,0 +1,44 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+*.DotSettings.user
+TestResults/
+*.trx
+
+## Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+.terraform.lock.hcl
+
+## IDE
+.vs/
+.vscode/
+.idea/
+*.swp
+*.swo
+
+## OS
+.DS_Store
+Thumbs.db
+
+## Secrets — never commit
+*.env
+*.env.*
+appsettings.*.json
+!appsettings.json
+!appsettings.Development.json
+credentials.json
+service-account-key.json
+
+## Docker
+docker-compose.override.yml
